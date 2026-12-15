@@ -2,7 +2,7 @@
 
 Twitch+ is a full-stack app for searching Twitch and recommending streams, videos, and clips. A React UI is served by a Spring Boot API. The API reads live catalog data from the Twitch Helix API, stores accounts and favorites in MySQL, and keeps short-lived Twitch responses in a Caffeine cache.
 
-The public site is served over HTTPS by Amazon CloudFront. The URL is recorded below once the distribution is live.
+The public site is https://di6vlhf3sl252.cloudfront.net
 
 ## What it does
 
@@ -40,7 +40,7 @@ To run only MySQL and start the API from the Gradle wrapper instead, use `Backen
 
 ## AWS
 
-The running service is one EC2 instance in `us-east-2`. Docker Compose on that instance runs MySQL 8.4 and the Spring Boot app. An Elastic IP keeps the origin address stable across a stop and a start. Amazon CloudFront terminates HTTPS and forwards viewer cookies, so sign-in sessions work. The instance security group accepts port 8080 from CloudFront only. MySQL is not reachable from the internet.
+The service runs on EC2 instance `i-022fca658dee4ab2b` in `us-east-2`, type `t3.micro`. Docker Compose on that instance runs MySQL 8.4 and the Spring Boot app. The Elastic IP is `3.151.157.221`, and the CloudFront origin is `ec2-3-151-157-221.us-east-2.compute.amazonaws.com`. A stop and a later start keep that address. Do not release the Elastic IP. Reboot is safe. Amazon CloudFront terminates HTTPS and forwards viewer cookies, so sign-in sessions work. The instance security group accepts port 8080 from CloudFront only. MySQL is not reachable from the internet.
 
 The live process does not use the local proxy that older builds set to `127.0.0.1:10809`.
 
