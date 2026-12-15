@@ -13,6 +13,7 @@ import org.springframework.security.provisioning.JdbcUserDetailsManager;
 import org.springframework.security.provisioning.UserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 
@@ -33,7 +34,11 @@ public class AppConfig {
                                 .requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()
                                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/*.json", "/*.png", "/static/**").permitAll()
                                 .requestMatchers(HttpMethod.POST, "/login", "/register", "/logout").permitAll()
-                                .requestMatchers(HttpMethod.GET, "/recommendation", "/game", "/search").permitAll()
+                                .requestMatchers(
+                                        AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/game"),
+                                        AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/search"),
+                                        AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/recommendation")
+                                ).permitAll()
                                 .anyRequest().authenticated()
                 )
                 .exceptionHandling()
