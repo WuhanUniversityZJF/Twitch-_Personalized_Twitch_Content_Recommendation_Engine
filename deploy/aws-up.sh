@@ -2,6 +2,7 @@
 # Create the Twitch+ EC2 origin, Elastic IP, and CloudFront distribution in us-east-2.
 # Requires TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in the environment.
 set -euo pipefail
+echo "SCRIPT_REVISION=free-tier-3"
 
 REGION=us-east-2
 NAME=twitch-plus
@@ -71,19 +72,28 @@ AMI=$(aws ssm get-parameter \
   --query Parameter.Value --output text)
 echo "AMI $AMI"
 
-INSTANCE_TYPE=$(aws ec2 describe-instance-types \
+mapfile -t FREE_TYPES < <(aws ec2 describe-instance-types \
   --filters Name=free-tier-eligible,Values=true Name=processor-info.supported-architecture,Values=x86_64 \
-  --query 'InstanceTypes[?InstanceType==`t3.micro`].InstanceType | [0]' --output text)
-if [ -z "$INSTANCE_TYPE" ] || [ "$INSTANCE_TYPE" = "None" ]; then
-  INSTANCE_TYPE=$(aws ec2 describe-instance-types \
-    --filters Name=free-tier-eligible,Values=true Name=processor-info.supported-architecture,Values=x86_64 \
-    --query 'sort_by(InstanceTypes,&MemoryInfo.SizeInMiB)[-1].InstanceType' --output text)
-fi
-if [ -z "$INSTANCE_TYPE" ] || [ "$INSTANCE_TYPE" = "None" ]; then
+  --query 'sort_by(InstanceTypes,&MemoryInfo.SizeInMiB)[].InstanceType' --output text | tr '\t' '\n')
+ORDER=()
+for prefer in t3.micro t2.micro; do
+  for candidate in "${FREE_TYPES[@]}"; do
+    if [ "$candidate" = "$prefer" ]; then
+      ORDER+=("$candidate")
+    fi
+  done
+done
+for candidate in "${FREE_TYPES[@]}"; do
+  case " ${ORDER[*]-} " in
+    *" $candidate "*) ;;
+    *) ORDER+=("$candidate") ;;
+  esac
+done
+if [ "${#ORDER[@]}" -eq 0 ]; then
   echo "No free-tier x86_64 instance type is available in $REGION." >&2
   exit 1
 fi
-echo "Instance type $INSTANCE_TYPE"
+echo "Free tier types: ${ORDER[*]}"
 
 USER_DATA=$(mktemp)
 cat > "$USER_DATA" <<'EOF'
@@ -137,17 +147,32 @@ IID=$(aws ec2 describe-instances \
   --filters Name=tag:Name,Values=$NAME Name=instance-state-name,Values=pending,running \
   --query 'Reservations[0].Instances[0].InstanceId' --output text)
 if [ -z "$IID" ] || [ "$IID" = "None" ]; then
-  IID=$(aws ec2 run-instances \
-    --image-id "$AMI" \
-    --instance-type "$INSTANCE_TYPE" \
-    --security-group-ids "$SG" \
-    --iam-instance-profile "Name=${ROLE_NAME}" \
-    --block-device-mappings '[{"DeviceName":"/dev/xvda","Ebs":{"VolumeSize":30,"VolumeType":"gp3","DeleteOnTermination":true}}]' \
-    --metadata-options HttpTokens=required,HttpEndpoint=enabled \
-    --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=${NAME}}]" \
-    --user-data "file://${USER_DATA}" \
-    --query 'Instances[0].InstanceId' --output text)
-  echo "Launched $IID"
+  IID=""
+  LAUNCH_ERR=$(mktemp)
+  for INSTANCE_TYPE in "${ORDER[@]}"; do
+    echo "Trying instance type $INSTANCE_TYPE"
+    if IID=$(aws ec2 run-instances \
+      --image-id "$AMI" \
+      --instance-type "$INSTANCE_TYPE" \
+      --security-group-ids "$SG" \
+      --iam-instance-profile "Name=${ROLE_NAME}" \
+      --block-device-mappings '[{"DeviceName":"/dev/xvda","Ebs":{"VolumeSize":30,"VolumeType":"gp3","DeleteOnTermination":true}}]' \
+      --metadata-options HttpTokens=required,HttpEndpoint=enabled \
+      --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=${NAME}}]" \
+      --user-data "file://${USER_DATA}" \
+      --query 'Instances[0].InstanceId' --output text 2>"$LAUNCH_ERR"); then
+      echo "Launched $IID on $INSTANCE_TYPE"
+      break
+    fi
+    echo "Rejected $INSTANCE_TYPE"
+    cat "$LAUNCH_ERR"
+    IID=""
+  done
+  rm -f "$LAUNCH_ERR"
+  if [ -z "$IID" ] || [ "$IID" = "None" ]; then
+    echo "No free-tier instance type could be launched." >&2
+    exit 1
+  fi
 else
   echo "Reusing instance $IID"
 fi
