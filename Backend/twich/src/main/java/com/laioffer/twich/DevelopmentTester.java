@@ -1,8 +1,6 @@
 package com.laioffer.twich;
 
 
-import com.laioffer.twich.db.UserRepository;
-import com.laioffer.twich.db.entity.UserEntity;
 import com.laioffer.twich.user.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +25,10 @@ public class DevelopmentTester implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (userService.exists("default")) {
+            logger.info("Default user already exists");
+            return;
+        }
         userService.register("default", "123456", "John", "Smith");
     }
 }
