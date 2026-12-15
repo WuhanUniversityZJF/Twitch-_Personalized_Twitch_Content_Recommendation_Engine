@@ -2,7 +2,7 @@
 # Create the Twitch+ EC2 origin, Elastic IP, and CloudFront distribution in us-east-2.
 # Requires TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET in the environment.
 set -euo pipefail
-echo "SCRIPT_REVISION=free-tier-3"
+echo "SCRIPT_REVISION=free-tier-4"
 
 REGION=us-east-2
 NAME=twitch-plus
@@ -195,12 +195,11 @@ PUBLIC_IP=$(aws ec2 describe-addresses --allocation-ids "$ALLOC" --query 'Addres
 ORIGIN_DNS="ec2-$(echo "$PUBLIC_IP" | tr . -).${REGION}.compute.amazonaws.com"
 echo "Origin $ORIGIN_DNS ($PUBLIC_IP)"
 
-CACHE_POLICY=$(aws cloudfront list-cache-policies --type managed \
-  --query "CachePolicyList.Items[?CachePolicy.CachePolicyConfig.Name=='CachingDisabled'].CachePolicy.Id | [0]" \
-  --output text)
-ORIGIN_POLICY=$(aws cloudfront list-origin-request-policies --type managed \
-  --query "OriginRequestPolicyList.Items[?OriginRequestPolicy.OriginRequestPolicyConfig.Name=='AllViewer'].OriginRequestPolicy.Id | [0]" \
-  --output text)
+# Managed policy IDs are the same in every account.
+CACHE_POLICY=4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+ORIGIN_POLICY=216adef6-5c7f-47e4-b989-5492eafa07d3
+echo "Cache policy $CACHE_POLICY"
+echo "Origin request policy $ORIGIN_POLICY"
 
 EXISTING=$(aws cloudfront list-distributions \
   --query "DistributionList.Items[?Comment=='Twitch+'].{Id:Id,Domain:DomainName} | [0]" \
