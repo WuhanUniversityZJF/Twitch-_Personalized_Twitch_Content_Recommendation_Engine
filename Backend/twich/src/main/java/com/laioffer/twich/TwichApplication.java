@@ -21,9 +21,11 @@ public class TwichApplication {
 
 
 	public static void main(String[] args) {
-		ProxyConfig.setGlobalProxy("127.0.0.1",10809);
-
-		//ConfigurableApplicationContext run = SpringApplication.run(TwichApplication.class, args);
+		String proxyHost = System.getenv("HTTP_PROXY_HOST");
+		if (proxyHost != null && !proxyHost.isBlank()) {
+			int proxyPort = Integer.parseInt(System.getenv().getOrDefault("HTTP_PROXY_PORT", "10809"));
+			ProxyConfig.setGlobalProxy(proxyHost, proxyPort);
+		}
 
 		SpringApplication.run(TwichApplication.class, args);
 	}

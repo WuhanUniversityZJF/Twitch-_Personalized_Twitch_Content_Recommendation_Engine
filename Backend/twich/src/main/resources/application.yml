@@ -1,3 +1,7 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
 spring:
   jackson:
     default-property-inclusion: non_null
@@ -12,7 +16,7 @@ spring:
             url: https://api.twitch.tv/helix
             loggerLevel: basic
             default-request-headers:
-              Client-Id: "7g952h8jzkx2tt0wk7gop7endi4bop"
+              Client-Id: ${TWITCH_CLIENT_ID}
   security:
     oauth2:
       client:
@@ -20,8 +24,8 @@ spring:
           twitch:
             authorization-grant-type: client_credentials
             client-authentication-method: client_secret_post
-            client-id: "7g952h8jzkx2tt0wk7gop7endi4bop"
-            client-secret: "lvxqtc3hhgee5gntxtoi3tz85xe28m"
+            client-id: ${TWITCH_CLIENT_ID}
+            client-secret: ${TWITCH_CLIENT_SECRET}
         provider:
           twitch:
             token-uri: https://id.twitch.tv/oauth2/token
@@ -31,17 +35,17 @@ spring:
     username: ${DATABASE_USERNAME:root}
     password: ${DATABASE_PASSWORD:secret}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      initialization-fail-timeout: 60000
   sql:
     init:
       mode: ${DATABASE_INIT:always}
       schema-locations: "classpath:database-init.sql"
   cache:
-    caffeine:             #cache类型设置为caffeine
-      spec: expireAfterWrite=1m           #缓存存在时长为一分钟
+    caffeine:
+      spec: expireAfterWrite=1m
 
 logging:
   level:
-    org.apache.coyote.http11.Http11InputBuffer: TRACE # Incoming http requests
-    com.laioffer.twich.external.TwitchApiClient: DEBUG
-    org.springframework.jdbc.core: DEBUG # SQL
-    org.springframework.jdbc.datasource.init: DEBUG
+    com.laioffer.twich.external.TwitchApiClient: INFO
+    org.springframework.jdbc.core: INFO

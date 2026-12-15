@@ -1,10 +1,4 @@
-DROP TABLE IF EXISTS favorite_records;
-DROP TABLE IF EXISTS authorities;
-DROP TABLE IF EXISTS items;
-DROP TABLE IF EXISTS users;
-
-
-CREATE TABLE users
+CREATE TABLE IF NOT EXISTS users
 (
     id INT PRIMARY KEY AUTO_INCREMENT,
     username VARCHAR(50) NOT NULL UNIQUE,
@@ -15,7 +9,7 @@ CREATE TABLE users
 );
 
 
-CREATE TABLE authorities
+CREATE TABLE IF NOT EXISTS authorities
 (
     id INT NOT NULL PRIMARY KEY AUTO_INCREMENT,
     username  VARCHAR(50) NOT NULL,
@@ -24,7 +18,7 @@ CREATE TABLE authorities
 );
 
 
-CREATE TABLE items
+CREATE TABLE IF NOT EXISTS items
 (
     id INT PRIMARY KEY AUTO_INCREMENT,
     twitch_id VARCHAR(255) UNIQUE NOT NULL,
@@ -37,7 +31,7 @@ CREATE TABLE items
 );
 
 
-CREATE TABLE favorite_records
+CREATE TABLE IF NOT EXISTS favorite_records
 (
     id INT PRIMARY KEY AUTO_INCREMENT,
     user_id INT NOT NULL,
