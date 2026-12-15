@@ -39,6 +39,11 @@ public class UserService {
     }
 
 
+    public boolean exists(String username) {
+        return userDetailsManager.userExists(username);
+    }
+
+
     public UserEntity findByUsername(String username) {
         return userRepository.findByUsername(username);
     }
