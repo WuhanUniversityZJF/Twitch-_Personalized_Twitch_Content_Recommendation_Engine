@@ -5,6 +5,11 @@ services:
       MYSQL_ROOT_HOST: "%"
       MYSQL_DATABASE: twitch
       MYSQL_ROOT_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    command:
+      - --innodb-buffer-pool-size=64M
+      - --performance-schema=OFF
+      - --max-connections=20
+    mem_limit: 400m
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -32,6 +37,7 @@ services:
       DATABASE_INIT: always
       TWITCH_CLIENT_ID: ${TWITCH_CLIENT_ID:?Set TWITCH_CLIENT_ID in .env}
       TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:?Set TWITCH_CLIENT_SECRET in .env}
+    mem_limit: 512m
     restart: unless-stopped
 
 volumes:
