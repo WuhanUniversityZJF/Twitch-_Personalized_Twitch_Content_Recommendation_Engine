@@ -71,6 +71,20 @@ AMI=$(aws ssm get-parameter \
   --query Parameter.Value --output text)
 echo "AMI $AMI"
 
+INSTANCE_TYPE=$(aws ec2 describe-instance-types \
+  --filters Name=free-tier-eligible,Values=true Name=processor-info.supported-architecture,Values=x86_64 \
+  --query 'InstanceTypes[?InstanceType==`t3.micro`].InstanceType | [0]' --output text)
+if [ -z "$INSTANCE_TYPE" ] || [ "$INSTANCE_TYPE" = "None" ]; then
+  INSTANCE_TYPE=$(aws ec2 describe-instance-types \
+    --filters Name=free-tier-eligible,Values=true Name=processor-info.supported-architecture,Values=x86_64 \
+    --query 'sort_by(InstanceTypes,&MemoryInfo.SizeInMiB)[-1].InstanceType' --output text)
+fi
+if [ -z "$INSTANCE_TYPE" ] || [ "$INSTANCE_TYPE" = "None" ]; then
+  echo "No free-tier x86_64 instance type is available in $REGION." >&2
+  exit 1
+fi
+echo "Instance type $INSTANCE_TYPE"
+
 USER_DATA=$(mktemp)
 cat > "$USER_DATA" <<'EOF'
 #!/bin/bash
@@ -84,7 +98,7 @@ curl -fsSL -o /usr/libexec/docker/cli-plugins/docker-compose \
   https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64
 chmod +x /usr/libexec/docker/cli-plugins/docker-compose
 if ! swapon --show | grep -q /swapfile; then
-  dd if=/dev/zero of=/swapfile bs=1M count=2048
+  dd if=/dev/zero of=/swapfile bs=1M count=4096
   chmod 600 /swapfile
   mkswap /swapfile
   swapon /swapfile
@@ -107,7 +121,7 @@ done
 chmod 600 /opt/twitch/.env
 test -s /opt/twitch/.env
 docker compose up -d --build
-for i in $(seq 1 60); do
+for i in $(seq 1 100); do
   code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ || true)
   echo "local http $code"
   if [ "$code" = "200" ]; then
@@ -125,7 +139,7 @@ IID=$(aws ec2 describe-instances \
 if [ -z "$IID" ] || [ "$IID" = "None" ]; then
   IID=$(aws ec2 run-instances \
     --image-id "$AMI" \
-    --instance-type t3.medium \
+    --instance-type "$INSTANCE_TYPE" \
     --security-group-ids "$SG" \
     --iam-instance-profile "Name=${ROLE_NAME}" \
     --block-device-mappings '[{"DeviceName":"/dev/xvda","Ebs":{"VolumeSize":30,"VolumeType":"gp3","DeleteOnTermination":true}}]' \
@@ -231,7 +245,7 @@ done
 
 echo "Waiting for the app to answer on the instance."
 READY=0
-for i in $(seq 1 50); do
+for i in $(seq 1 80); do
   PARAMS=$(mktemp)
   cat > "$PARAMS" <<'JSON'
 {"commands":["tail -n 30 /var/log/twitch-boot.log 2>/dev/null || true","code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ || true); echo HEALTH=$code"]}
